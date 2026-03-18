@@ -13,6 +13,7 @@ const http = require('http');
 const crypto = require('crypto');
 const url = require('url');
 const fs = require('fs');
+const path_m = require('path');
 
 const PORT = process.env.PORT || 3001;
 
@@ -207,39 +208,35 @@ const server = http.createServer(async (req, res) => {
   const path = parsed.pathname;
 
   try {
-    // ── Serve static files ─────────────────────────────────────
-    if (req.method === 'GET' && (path === '/' || path === '/index.html')) {
-      const filePath = __dirname + '/index.html';
-      if (fs.existsSync(filePath)) {
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
-        res.end(fs.readFileSync(filePath, 'utf-8'));
-      } else {
-        json(res, { error: 'index.html not found' }, 404);
+    // ── Serve static files (Vite output: dist/) ───────────────
+    if (req.method === 'GET' && !path.startsWith('/api/')) {
+      let reqPath = path === '/' ? '/index.html' : path;
+      let filePath = path_m.join(__dirname, 'dist', reqPath);
+      
+      // Fallback for React Router / SPA
+      if (!fs.existsSync(filePath)) {
+        filePath = path_m.join(__dirname, 'dist', 'index.html');
       }
-      return;
-    }
 
-    if (req.method === 'GET' && path === '/BlockEduPro.jsx') {
-      const filePath = __dirname + '/BlockEduPro.jsx';
       if (fs.existsSync(filePath)) {
-        res.writeHead(200, { 'Content-Type': 'application/javascript; charset=utf-8' });
-        res.end(fs.readFileSync(filePath, 'utf-8'));
-      } else {
-        json(res, { error: 'BlockEduPro.jsx not found' }, 404);
-      }
-      return;
-    }
+        const ext = path_m.extname(filePath).toLowerCase();
+        let mimeType = 'text/html; charset=utf-8';
+        let cacheControl = 'no-cache';
 
-    // ── Serve images ─────────────────────────────────────
-    if (req.method === 'GET' && path.startsWith('/images/')) {
-      const imgPath = __dirname + path;
-      if (fs.existsSync(imgPath)) {
-        const ext = path.split('.').pop().toLowerCase();
-        const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
-        res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
-        res.end(fs.readFileSync(imgPath));
+        if (ext === '.js') { mimeType = 'application/javascript; charset=utf-8'; cacheControl = 'public, max-age=31536000, immutable'; }
+        else if (ext === '.css') { mimeType = 'text/css'; cacheControl = 'public, max-age=31536000, immutable'; }
+        else if (ext === '.json') mimeType = 'application/json';
+        else if (ext === '.png') { mimeType = 'image/png'; cacheControl = 'public, max-age=86400'; }
+        else if (ext === '.jpg' || ext === '.jpeg') { mimeType = 'image/jpeg'; cacheControl = 'public, max-age=86400'; }
+        else if (ext === '.gif') { mimeType = 'image/gif'; cacheControl = 'public, max-age=86400'; }
+        else if (ext === '.svg') { mimeType = 'image/svg+xml'; cacheControl = 'public, max-age=86400'; }
+        else if (ext === '.webp') { mimeType = 'image/webp'; cacheControl = 'public, max-age=86400'; }
+        else if (ext === '.woff2') { mimeType = 'font/woff2'; cacheControl = 'public, max-age=31536000, immutable'; }
+
+        res.writeHead(200, { 'Content-Type': mimeType, 'Cache-Control': cacheControl });
+        fs.createReadStream(filePath).pipe(res);
       } else {
-        json(res, { error: 'Image not found' }, 404);
+        json(res, { error: 'Not found' }, 404);
       }
       return;
     }
