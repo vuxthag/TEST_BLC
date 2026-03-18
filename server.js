@@ -230,6 +230,20 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    // ── Serve images ─────────────────────────────────────
+    if (req.method === 'GET' && path.startsWith('/images/')) {
+      const imgPath = __dirname + path;
+      if (fs.existsSync(imgPath)) {
+        const ext = path.split('.').pop().toLowerCase();
+        const mimeTypes = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', svg: 'image/svg+xml', webp: 'image/webp' };
+        res.writeHead(200, { 'Content-Type': mimeTypes[ext] || 'application/octet-stream', 'Cache-Control': 'public, max-age=86400' });
+        res.end(fs.readFileSync(imgPath));
+      } else {
+        json(res, { error: 'Image not found' }, 404);
+      }
+      return;
+    }
+
     // ── GET /api/chain ────────────────────────────────────────
     if (path === '/api/chain' && req.method === 'GET') {
       json(res, blockchain.toJSON());
